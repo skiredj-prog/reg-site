@@ -1,7 +1,7 @@
 {
-  "content_sha256": "3d96ba0def7964fc886b751b9e2ff6bd9aca87424430122dbfd67a7d7d5f8dba",
-  "source_commit": "20016d271ce1d5420260116f8323aba707ad5dde",
+  "content_sha256": "bb10051dcfee82f06719d31b246f8d6e940f09760f110c3590ef165994879ab4",
+  "source_commit": "e44c7d5c46d216207400843ab4e063e1d4a587f6",
   "platform_repository": "https://github.com/skiredj-prog/reg-platform",
-  "platform_commit": "4c86874501f14c84a0b88d56e226db5b2575810d",
+  "platform_commit": "c2dae2853b7a7ed7be2cb73563d4da36403c7519",
   "projection_url": "https://raw.githubusercontent.com/skiredj-prog/reg-platform/{platform_commit}/projection/projection-v1.json"
 }
