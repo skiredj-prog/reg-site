@@ -95,18 +95,24 @@ not a fault.
 
 ## Verifying a deployment
 
-Eleven read-only checks, run against the served site. The `verify-live`
-workflow runs them from GitHub's runners: Actions → verify-live → Run workflow,
-with the origin, the base and the full SHA of the deployed commit. It builds
-that commit, compares what the site serves with that build, loads the pages in
-Chromium, and uploads the report as the `verify-live-report` artifact. It
-deploys nothing and needs no approval. The same checks run from any machine
-with Node 22, once the ten minutes of GitHub Pages' edge cache have passed:
+Twelve read-only checks, run against the served site. The `verify-live`
+workflow runs them from GitHub's runners every day at 05:17 UTC on the
+preview, and by hand: Actions → verify-live → Run workflow, with the origin,
+the base and, if needed, the full SHA of the deployed commit. Without one it
+takes the commit of the newest deployment of the `github-pages` environment,
+and fails if that deployment did not succeed. It builds that commit, compares
+what the site serves with that build, checks the provenance signature, loads
+the pages in Chromium, and uploads the report as the `verify-live-report`
+artifact. It deploys nothing, needs no approval and opens no issue: a failure
+is a failed run, which GitHub notifies to whoever last edited the schedule.
+The same checks run from any machine with Node 22, once the ten minutes of
+GitHub Pages' edge cache have passed:
 
     npm run build    # the deployed commit, with the SITE_BASE and SITE_URL it was deployed for
     node scripts/verify-live.mjs --site=https://preview.reg.tenirlabs.cc          # 1 to 6, 8, 9 and 11
     BASE=https://preview.reg.tenirlabs.cc node scripts/check-viewports.mjs        # 7
     node scripts/verify-live-browser.mjs --site=https://preview.reg.tenirlabs.cc  # 7 and 10
+    node scripts/verify-provenance.mjs --site=https://preview.reg.tenirlabs.cc    # 12, needs gh and GH_TOKEN
 
 | # | Check | What passes |
 | --- | --- | --- |
@@ -121,6 +127,7 @@ with Node 22, once the ten minutes of GitHub Pages' edge cache have passed:
 | 9 | Claims wording | follows from check 4: the identical build passed `check-dist`, which refuses affirmative claim wording |
 | 10 | Third parties | `verify-live-browser`: the browser contacts the site's host only |
 | 11 | Cache | `Cache-Control` and `Age` recorded, no threshold |
+| 12 | Provenance | `gh attestation verify` finds a valid signature of the served `index.html` by the `preview` workflow of this repository on `main`, and one of the statements it verifies lists every served file with its sha256. The signed commit is reported; it may differ from the deployed one when both build identical bytes |
 
 Label each fact as observed or inferred in the report. Replay checks 4 to 8
 after any redeployment. Check 4 compares bytes with a build you made yourself;
@@ -151,6 +158,18 @@ every attested file. The run also uploads that list as an ordinary artifact,
 `pages-sha256sums`, for a comparison without the CLI. The attestation covers at
 most 1024 files per run; the job stops before signing if the build has more.
 
+Every build also serves `sha256sums.txt`: the sha256 of every other served
+file, in `sha256sum`'s format and in byte order of the paths. It is one of the
+attested files, so one lookup checks the whole site: verify the manifest with
+the command above, then `sha256sum -c sha256sums.txt` in a copy of the site.
+`build.json` names the commit of the site's code (`site_commit`, read with
+git rather than from the CI environment, so a local build says the same) and
+whether the tree had local changes (`site_tree_clean`). The Verify page
+(`/verifier/`, `/en/verify/`) shows both, recomputes every digest in the
+visitor's browser against the manifest, and gives these commands. The browser
+recompute compares the site with itself; only the signature or a rebuild ties
+the bytes to a commit, and the page says so.
+
 What a verified file proves: it was built by this workflow, at that commit,
 from the repository's sources and the pinned projection. What it does not
 prove: that the site serves it to everyone, that the build is correct, or any
@@ -170,5 +189,10 @@ Newest first. Times in UTC.
 
 | Date | Commit | Run | Base and origin | Result |
 | --- | --- | --- | --- | --- |
+| 2026-11-24 23:43 | `cbe22a8` | [45512406262](https://github.com/skiredj-prog/reg-site/actions/runs/45512406262) (`verify-live`) | `/`, `https://preview.reg.tenirlabs.cc` | read-only, ten minutes after the deployment below: deployed commit found from the newest `github-pages` deployment; checks 1 to 6, 8 and 9 PASS, 11 recorded, 12 PASS (635 served files, each equal to a subject of the statement signed at `cbe22a8` in run 45500723515, the deploying run); `check-viewports`, the Verify page's recompute included, and `verify-live-browser` clean against the live site |
+| 2026-11-24 23:32 | `cbe22a8` | [45500723515](https://github.com/skiredj-prog/reg-site/actions/runs/45500723515) | `/`, `https://preview.reg.tenirlabs.cc` | deployment (Verify page, `sha256sums.txt`, accessibility fixes); dispatched 22:25, approved at the gate by the release controller, published 23:32:18; provenance attestation, 635 subjects, [attestation 71858843](https://github.com/skiredj-prog/reg-site/attestations/71858843), Rekor log index 4087634787 |
+| 2026-11-24 18:57 | `33a12fb` | [45465133665](https://github.com/skiredj-prog/reg-site/actions/runs/45465133665) (`verify-live`, from `ci/monitoring` at `b9a8d62`) | `/`, `https://preview.reg.tenirlabs.cc` | read-only: checks 1 to 6, 8 and 9 PASS, 11 recorded, 12 PASS: the 630 served files are the subjects signed at `290070d` in run 45449415093, which checks what the 17:33 row inferred; `check-viewports` and `verify-live-browser` clean; nothing deployed |
+| 2026-11-24 17:33 | `290070d` | [45449415093](https://github.com/skiredj-prog/reg-site/actions/runs/45449415093) | `/`, `https://preview.reg.tenirlabs.cc` | no deployment (`deploy` unticked, `deploy` job skipped): first provenance attestation, 630 subjects, [attestation 71737486](https://github.com/skiredj-prog/reg-site/attestations/71737486), Rekor log index 4083582485. That these are the served bytes is inferred (on 23 November a build of `290070d` for this origin was identical, file for file, to the served build of `33a12fb`), not yet checked against the attestation |
+| 2026-11-23 19:39 | `33a12fb` | [45251275738](https://github.com/skiredj-prog/reg-site/actions/runs/45251275738) (`verify-live`) | `/`, `https://preview.reg.tenirlabs.cc` | read-only: checks 1 to 6, 8 and 9 PASS, 11 recorded; `check-viewports` and `verify-live-browser` clean against the live site; nothing deployed |
 | 2026-11-23 07:38 | `33a12fb` | [45130223442](https://github.com/skiredj-prog/reg-site/actions/runs/45130223442) | `/`, `https://preview.reg.tenirlabs.cc` | first publication; approved at the gate by the release controller; the eleven checks passed between 08:23 and 08:39 UTC from the release controller's workstation, 630 of 630 files identical to an independent build of the commit |
 | 2026-11-23, 06:23 to 06:53 | `33a12fb` | 45123811382 (`gate-check`) | none | gate test: stopped at the gate, rejected, nothing deployed |
